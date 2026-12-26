@@ -272,8 +272,8 @@ impl<'a> PolygonArea<'a> {
 
     fn transitdirect(lon1: f64, lon2: f64) -> i64 {
         // We want to compute exactly: floor(lon2 / 360) - floor(lon1 / 360)
-        let lon1 = lon1 % 720.0;
-        let lon2 = lon2 % 720.0;
+        let lon1 = lon1.rem_euclid(720.0);
+        let lon2 = lon2.rem_euclid(720.0);
 
         let a = if 0.0 <= lon2 && lon2 < 360.0 { 0 } else { 1 };
 
@@ -323,7 +323,7 @@ impl<'a> PolygonArea<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Geodesic;
+    use crate::{Geodesic, InverseGeodesic};
     use approx::assert_relative_eq;
 
     #[test]
@@ -642,5 +642,25 @@ mod tests {
         pa.add_edge(-90.0, 1000.0).unwrap();
         let (_, area, _) = pa.compute(true);
         assert_relative_eq!(area, 1000000.0, epsilon = 0.01);
+    }
+
+    #[test]
+    fn test_edges_west_around_pole() {
+        let geoid = Geodesic::wgs84();
+        for start in [10.0, -10.0, -170.0] {
+            let mut points = PolygonArea::new(&geoid, Winding::CounterClockwise);
+            let mut edges = PolygonArea::new(&geoid, Winding::CounterClockwise);
+            edges.add_point(80.0, start);
+            for i in 0..4 {
+                let lon = start - 90.0 * i as f64;
+                points.add_point(80.0, lon);
+                let (s12, azi1, _, _): (f64, f64, f64, f64) =
+                    geoid.inverse(80.0, lon, 80.0, lon - 90.0);
+                edges.add_edge(azi1, s12).unwrap();
+            }
+            let (_, from_points, _) = points.compute(true);
+            let (_, from_edges, _) = edges.compute(true);
+            assert_relative_eq!(from_points, from_edges, epsilon = 1.0);
+        }
     }
 }

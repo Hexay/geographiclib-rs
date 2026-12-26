@@ -1,6 +1,7 @@
 ## UNRELEASED
 
 * BREAKING: `PolygonArea::add_edge` and `test_edge` now return `Result` instead of panicking when no points have been added.
+* Fix the area of polygons whose edges, added with `PolygonArea::add_edge`, go west beyond a longitude of -360 degrees.
 
 ## v0.2.7 - 2026-02-17
 
